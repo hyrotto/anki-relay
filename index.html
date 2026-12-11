@@ -24,8 +24,28 @@ function url() {
     'fld表面': esc(front), 'fld裏面': esc(back), 'fld解説': esc(note), tags: tags});
   return 'anki://x-callback-url/addnote?' + q.toString().replace(/\+/g, '%20');
 }
-const go = () => { location.href = url(); };
+const msg = document.getElementById('msg');
+const isMobile = /iPhone|iPad|iPod|Android/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+async function viaAnkiConnect() {
+  const r = await fetch('http://127.0.0.1:8765', {method: 'POST', body: JSON.stringify({
+    action: 'addNote', version: 6, params: {note: {deckName: DECK, modelName: TYPE,
+      fields: {'表面': esc(front), '裏面': esc(back), '解説': esc(note)},
+      tags: [tags], options: {allowDuplicate: false}}}})});
+  const j = await r.json();
+  if (j.error) throw new Error(j.error);
+  return j.result;
+}
+const go = async () => {
+  if (isMobile) { location.href = url(); return; }
+  msg.textContent = 'デスクトップのAnkiに追加しています…';
+  try { await viaAnkiConnect(); msg.textContent = '追加しました。このタブは閉じて大丈夫です。'; }
+  catch (e) {
+    const t = String(e.message || e);
+    msg.textContent = t.includes('duplicate') ? 'すでに同じカードがあるので追加しませんでした。'
+      : 'デスクトップのAnkiにつながりませんでした。Ankiを起動しているか、AnkiConnectの設定を確認してください。（' + t + '）';
+  }
+};
 document.getElementById('go').onclick = go;
 if (front && back) { go(); }
-else { document.getElementById('msg').textContent = '問題か答えが空です。'; }
+else { msg.textContent = '問題か答えが空です。'; }
 </script></body></html>
